@@ -1,0 +1,205 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(EventOrganizerApp());
+
+class EventOrganizerApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Event Organizer',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: EventListPage(),
+    );
+  }
+}
+
+class Event {
+  String title;
+  String description;
+  DateTime date;
+
+  Event({required this.title, required this.description, required this.date});
+}
+
+class EventListPage extends StatefulWidget {
+  @override
+  _EventListPageState createState() => _EventListPageState();
+}
+
+class _EventListPageState extends State<EventListPage> {
+  List<Event> events = [];
+
+  void _addEvent() async {
+    final Event? newEvent = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => EventFormPage()),
+    );
+    if (newEvent != null) {
+      setState(() {
+        events.add(newEvent);
+      });
+    }
+  }
+
+  void _editEvent(int index) async {
+    final Event? updatedEvent = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EventFormPage(event: events[index]),
+      ),
+    );
+    if (updatedEvent != null) {
+      setState(() {
+        events[index] = updatedEvent;
+      });
+    }
+  }
+
+  void _deleteEvent(int index) {
+    setState(() {
+      events.removeAt(index);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('My Events'),
+      ),
+      body: ListView.builder(
+        itemCount: events.length,
+        itemBuilder: (context, index) {
+          final event = events[index];
+          return ListTile(
+            title: Text(event.title),
+            subtitle: Text(
+                '${event.description}\nDate: ${event.date.toLocal().toString().split(' ')[0]}'),
+            isThreeLine: true,
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: Icon(Icons.edit),
+                  onPressed: () => _editEvent(index),
+                ),
+                IconButton(
+                  icon: Icon(Icons.delete),
+                  onPressed: () => _deleteEvent(index),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addEvent,
+        child: Icon(Icons.add),
+        tooltip: 'Add Event',
+      ),
+    );
+  }
+}
+
+class EventFormPage extends StatefulWidget {
+  final Event? event;
+
+  EventFormPage({this.event});
+
+  @override
+  _EventFormPageState createState() => _EventFormPageState();
+}
+
+class _EventFormPageState extends State<EventFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  late String _title;
+  late String _description;
+  DateTime? _date;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.event != null) {
+      _title = widget.event!.title;
+      _description = widget.event!.description;
+      _date = widget.event!.date;
+    } else {
+      _title = '';
+      _description = '';
+      _date = DateTime.now();
+    }
+  }
+
+  _pickDate() async {
+    DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _date ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked != null) {
+      setState(() {
+        _date = picked;
+      });
+    }
+  }
+
+  _save() {
+    if (_formKey.currentState!.validate() && _date != null) {
+      _formKey.currentState!.save();
+      final newEvent = Event(
+        title: _title,
+        description: _description,
+        date: _date!,
+      );
+      Navigator.pop(context, newEvent);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.event != null ? 'Edit Event' : 'Add Event'),
+      ),
+      body: Padding(
+        padding: EdgeInsets.all(16.0),
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              TextFormField(
+                initialValue: _title,
+                decoration: InputDecoration(labelText: 'Title'),
+                validator: (value) => value == null || value.isEmpty ? 'Please enter a title' : null,
+                onSaved: (value) => _title = value!,
+              ),
+              TextFormField(
+                initialValue: _description,
+                decoration: InputDecoration(labelText: 'Description'),
+                validator: (value) => value == null || value.isEmpty ? 'Please enter a description' : null,
+                onSaved: (value) => _description = value!,
+              ),
+              SizedBox(height: 16),
+              Text(
+                _date != null ? 'Date: ${_date!.toLocal().toString().split(' ')[0]}' : 'Select Date',
+                style: TextStyle(fontSize: 16),
+              ),
+              ElevatedButton(
+                onPressed: _pickDate,
+                child: Text('Pick Date'),
+              ),
+              SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _save,
+                child: Text('Save'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
